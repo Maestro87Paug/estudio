@@ -15,8 +15,9 @@ const SEC = TEMAS.flatMap(t => t.s.map(s => Object.assign(s, { tema: t })));
 const CARTAS = SEC.flatMap(s => [
   ...(s.d || []).map(([f, r]) => ({ id: s.id + '/' + f, f, r, s, def: true })),
   ...(s.c || []).map(([f, r]) => ({ id: s.id + '/' + f, f, r, s }))]);
-/* preguntas del cuestionario: ok2 es otra respuesta que también se acepta */
-const CUES = CUESTIONARIO.map(k => ({ id: 'k' + k.n, k: true, e: k.e, o: k.o, ok: k.o[k.ok], ok2: k.o[k.ok2], mal: k.o.filter((_, i) => i !== k.ok), ex: k.ex, av: k.av, img: k.img, p: k.p, s: SEC.find(s => s.id === k.s) }));
+/* preguntas de todos los bloques (b): ok2 es otra respuesta que también se acepta */
+const CUES = [...CUESTIONARIO.map(k => ({ ...k, b: 'k' })), ...Object.entries(DAYPOS).flatMap(([b, v]) => v.map(([n, s, e, o, ok, ex]) => ({ b, n, s, e, o, ok, ex })))]
+  .map(k => ({ id: k.b + k.n, b: k.b, e: k.e, o: k.o, ok: k.o[k.ok], ok2: k.o[k.ok2], mal: k.o.filter((_, i) => i !== k.ok), ex: k.ex, av: k.av, img: k.img, p: k.p, s: SEC.find(s => s.id === k.s) }));
 /* dibujo de cada tarjeta */
 const DIB = {};
 SEC.forEach(s => (DIBUJOS[s.id] || []).forEach(([t, d, r]) => { const def = r !== 0 && (s.d || []).find(x => plano(x[0]) === (r || t)); if (def) DIB[s.id + '/' + def[0]] = d; }));
@@ -24,14 +25,16 @@ const viñetas = s => { const v = DIBUJOS[s.id]; return v ? `<div class="vin">${
 
 /* ---------- progreso (se guarda en este navegador) ----------
    c: tarjeta -> [nivel 1..5, día en que toca]   s: secciones superadas
-   k: pregunta -> 1 acertada, 0 fallada   run: test a medias */
+   k: pregunta -> 1 acertada, 0 fallada   r: test a medias de cada bloque */
 const KEY = 'apuntes-is1';
-const VACIO = () => ({ c: {}, s: {}, k: {}, run: null });
+const VACIO = () => ({ c: {}, s: {}, k: {}, r: {} });
 let P = VACIO();
 try { P = Object.assign(P, JSON.parse(localStorage.getItem(KEY))); } catch {}
 /* preguntas que ya no están en el cuestionario */
 Object.keys(P.k).forEach(k => { if (!CUES.some(q => q.id === k)) delete P.k[k]; });
-if (P.run?.q.some(k => !CUES.some(q => q.id === k))) P.run = null;
+if (P.run) P.r.k = P.run;
+delete P.run;
+Object.keys(P.r).forEach(b => { if (P.r[b].q.some(k => !CUES.some(q => q.id === k))) delete P.r[b]; });
 const guarda = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch {} };
 const nivel = c => P.c[c.id]?.[0] || 0;
 const toca = c => nivel(c) && P.c[c.id][1] <= hoy();
@@ -61,8 +64,8 @@ const ruta = () => {
     return;
   }
   temaVisto = null;
-  const V = { inicio, test, tarjetas, buscar }, v = h === 'cuestionario' ? 'test' : V[h] ? h : 'inicio';
-  pintaNav(v); V[v]();
+  const V = { inicio, test, tarjetas, buscar }, b = BLOQUES.find(b => h === 'test-' + b.id), v = b || h === 'cuestionario' ? 'test' : V[h] ? h : 'inicio';
+  pintaNav(v); b ? bloque(b) : V[v]();
   scrollTo({ top: 0, behavior: 'instant' });
 };
 
@@ -84,7 +87,7 @@ const inicio = () => {
     <div class="wid">
       <a class="w sigue" href="#${sig ? sig.id : 'test'}"><b>${sig ? sig.t : 'Test de los seis temas'}</b><span>${sig ? (vistas ? 'Seguir' : 'Empezar') + ` por el tema ${sig.tema.n}` : 'Ya has leído todo'}<svg viewBox="0 0 44 44" aria-hidden="true"><path d="M14 22h16M23 15l7 7-7 7"/></svg></span></a>
       <a class="w bola${pend ? ' hoy' : ''}" href="#tarjetas"><span class="num">${pend}</span><span>${pend === 1 ? 'tarjeta' : 'tarjetas'} para hoy</span></a>
-      <a class="w" href="#test"><span>${P.run ? 'Seguir el test' : 'Test de examen'}</span><span class="num">${kBien}</span><span><span class="seg" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i class="${kBien / CUES.length * 10 > i ? 'on' : ''}"></i>`).join('')}</span>de ${CUES.length} acertadas</span></a>
+      <a class="w" href="#test"><span>${Object.keys(P.r).length ? 'Seguir el test' : 'Test por Daypos'}</span><span class="num">${kBien}</span><span><span class="seg" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i class="${kBien / CUES.length * 10 > i ? 'on' : ''}"></i>`).join('')}</span>de ${CUES.length} acertadas</span></a>
     </div>
     <div class="temas">${TEMAS.map(t => { const h = t.s.filter(s => P.s[s.id]).length; return `<a href="#tema-${t.n}"><span class="num">${t.n}</span><b>${t.t}</b><span class="av">${h} de ${t.s.length} secciones</span><small>${t.r}<span class="pts" aria-hidden="true">${t.s.map(s => `<i class="${P.s[s.id] ? 'on' : ''}"></i>`).join('')}</span></small></a>`; }).join('')}</div>
     <p class="sub-t" style="margin-top:32px">Tu progreso se guarda solo en este navegador.</p>
@@ -169,7 +172,7 @@ const comprueba = (el, s) => {
     });
   };
   if (total || P.s[s.id]) return sigue();
-  el.innerHTML = '<p class="sub-t">El cuestionario no trae preguntas de esta parte.</p><button type="button" class="b pri">Marcar como leída</button>';
+  el.innerHTML = '<p class="sub-t">Ningún Daypo trae preguntas de esta parte.</p><button type="button" class="b pri">Marcar como leída</button>';
   $('button', el).onclick = () => { sigue(); $('a', el)?.focus({ preventScroll: true }); };
 };
 
@@ -322,25 +325,35 @@ const tarjetas = () => {
 
 /* ---------- test: las preguntas del cuestionario, enteras, de examen con marcador, tiempo y nota ---------- */
 let reloj = 0;
-const CONF = { n: 20, que: 'todas', tema: 0, al: 'momento', resta: 0 };
+const CONF = {};
+const estadoB = b => { const qs = CUES.filter(q => q.b === b.id), v = qs.map(q => P.k[q.id]).filter(x => x !== undefined), bien = v.filter(Boolean).length; return { qs, hechas: v.length, bien, mal: v.length - bien }; };
 const hora = t => `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`;
 const deK = id => CUES.find(q => q.id === id);
-const poolK = c => CUES.filter(q => (!c.tema || q.s.tema.n === c.tema) && (c.que === 'todas' || (c.que === 'nuevas' ? !(q.id in P.k) : c.que === 'falladas' ? P.k[q.id] === 0 : !!q.ok2)));
+const poolK = c => CUES.filter(q => q.b === c.b && (!c.tema || q.s.tema.n === c.tema) && (c.que === 'todas' || (c.que === 'nuevas' ? !(q.id in P.k) : c.que === 'falladas' ? P.k[q.id] === 0 : !!q.ok2)));
 
+/* portada: un bloque por Daypo, cada uno con su progreso */
 const test = () => {
+  main.innerHTML = `<h1>Test</h1><p>Un bloque por Daypo. Son independientes y ninguna pregunta se repite, así que puedes acabar uno y pasar al siguiente.</p>
+    <div class="temas">${BLOQUES.map((b, i) => { const e = estadoB(b), N = e.qs.length;
+      return `<a href="#test-${b.id}"><span class="num">${i + 1}</span><b>${b.t}</b><span class="av">${e.hechas} de ${N}</span><small>${b.r}<span class="barra" aria-hidden="true"><i class="ok" style="width:${e.bien / N * 100}%"></i><i class="mal" style="width:${e.mal / N * 100}%"></i></span>${P.r[b.id] ? 'Tienes un test a medias.' : e.hechas === N ? `Terminado: ${plural(e.bien, 'acertada', 'acertadas')} y ${plural(e.mal, 'fallada', 'falladas')}.` : ''}</small></a>`; }).join('')}</div>`;
+};
+const bloque = b => {
   clearInterval(reloj); teclas = null;
-  const v = Object.values(P.k), bien = v.filter(Boolean).length, c = CONF, r = P.run;
+  const { qs, hechas, bien, mal } = estadoB(b), r = P.r[b.id], sigB = BLOQUES[BLOQUES.indexOf(b) + 1];
+  const c = CONF[b.id] ||= { b: b.id, n: 20, que: 'nuevas', tema: 0, al: 'momento', resta: 0 };
+  if (!poolK(c).length) c.que = 'todas';
   const pinta = (foco) => {
     const pool = poolK(c), n = Math.min(c.n || Infinity, pool.length);
     const op = (k, val, t, off) => `<button type="button" class="b lig" data-k="${k}" data-v="${val}" aria-pressed="${c[k] === val}"${off ? ' disabled' : ''}>${t}</button>`;
     const cuantas = que => poolK({ ...c, que }).length;
-    main.innerHTML = `<h1>Test</h1><p>Las ${CUES.length} preguntas de tu PDF «Cuestionario IS1», sin las repetidas. Elige cómo quieres hacerlo y al final te pone nota.</p>
+    main.innerHTML = `<p class="sub-t"><a href="#test">Todos los bloques</a></p><h1>${b.t}</h1><p>${b.r}</p>
+      ${hechas === qs.length ? `<div class="fila"><b>Bloque terminado.</b>${sigB ? `<a class="b" href="#test-${sigB.id}">Siguiente: ${sigB.t}</a>` : ''}</div>` : ''}
       ${r ? `<div class="fila"><button type="button" class="b pri" id="sigue">Seguir por la pregunta ${r.i + 1} de ${r.q.length}</button><button type="button" class="b lig" id="deja">Descartar ese test</button></div>` : ''}
-      <div class="mosaico" aria-hidden="true">${CUES.map(q => `<i class="${q.id in P.k ? (P.k[q.id] ? 'ok' : 'mal') : ''}"></i>`).join('')}</div>
-      <p class="sub-t" style="margin-bottom:28px">${v.length ? `${plural(bien, 'acertada', 'acertadas')}, ${plural(v.length - bien, 'fallada', 'falladas')} y ${CUES.length - v.length} sin responder.` : 'Cada punto es una pregunta: se enciende si la aciertas y se pone rojo si la fallas.'}</p>
+      <div class="mosaico" aria-hidden="true">${qs.map(q => `<i class="${q.id in P.k ? (P.k[q.id] ? 'ok' : 'mal') : ''}"></i>`).join('')}</div>
+      <p class="sub-t" style="margin-bottom:28px">${hechas ? `${plural(bien, 'acertada', 'acertadas')}, ${plural(mal, 'fallada', 'falladas')} y ${qs.length - hechas} sin responder.` : 'Cada punto es una pregunta: se enciende si la aciertas y se pone rojo si la fallas.'}</p>
       <div class="conf">
         <fieldset><legend>Tema</legend><div class="fila">${op('tema', 0, 'Todos')}${TEMAS.map(t => op('tema', t.n, t.n)).join('')}</div>${c.tema ? `<small>${TEMAS[c.tema - 1].t}</small>` : ''}</fieldset>
-        <fieldset><legend>Preguntas</legend><div class="fila">${op('que', 'todas', `Todas (${cuantas('todas')})`)}${op('que', 'nuevas', `Sin responder (${cuantas('nuevas')})`, !cuantas('nuevas'))}${op('que', 'falladas', `Falladas (${cuantas('falladas')})`, !cuantas('falladas'))}${op('que', 'dudosas', `Discutibles (${cuantas('dudosas')})`, !cuantas('dudosas'))}</div>${c.que === 'dudosas' ? '<small>La respuesta del cuestionario no cuadra con la teoría o con otra pregunta. Se aceptan las dos.</small>' : ''}</fieldset>
+        <fieldset><legend>Preguntas</legend><div class="fila">${op('que', 'todas', `Todas (${cuantas('todas')})`)}${op('que', 'nuevas', `Sin responder (${cuantas('nuevas')})`, !cuantas('nuevas'))}${op('que', 'falladas', `Falladas (${cuantas('falladas')})`, !cuantas('falladas'))}${!qs.some(q => q.ok2) ? '' : op('que', 'dudosas', `Discutibles (${cuantas('dudosas')})`, !cuantas('dudosas'))}</div>${c.que === 'dudosas' ? '<small>La respuesta del cuestionario no cuadra con la teoría o con otra pregunta. Se aceptan las dos.</small>' : ''}</fieldset>
         <fieldset><legend>Cuántas</legend><div class="fila">${[10, 20, 40].map(x => op('n', x, x)).join('')}${op('n', 0, 'Sin límite')}</div></fieldset>
         <fieldset><legend>Corregir</legend><div class="fila">${op('al', 'momento', 'Al momento')}${op('al', 'final', 'Al final')}</div><small>${c.al === 'final' ? 'Como en el examen: puedes volver atrás y cambiar respuestas.' : 'Ves si has acertado, y por qué, en cada pregunta.'}</small></fieldset>
         <fieldset><legend>Fallos</legend><div class="fila">${op('resta', 0, 'No restan')}${op('resta', 1, 'Restan')}</div>${c.resta ? '<small>Un fallo resta 1/3 en preguntas de cuatro opciones, 1/2 en las de tres y 1 en las de verdadero o falso.</small>' : ''}</fieldset>
@@ -351,29 +364,29 @@ const test = () => {
       if (!poolK(c).length) c.que = 'todas';
       pinta(`[data-k="${k}"][data-v="${b.dataset.v}"]`);
     });
-    $('#empieza').onclick = () => empiezaK(baraja(poolK(c)).slice(0, c.n || Infinity), c.al, c.resta);
-    $('#sigue')?.addEventListener('click', juegaK);
-    $('#deja')?.addEventListener('click', () => { P.run = null; guarda(); test(); });
+    $('#empieza').onclick = () => empiezaK(b, baraja(poolK(c)).slice(0, c.n || Infinity), c.al, c.resta);
+    $('#sigue')?.addEventListener('click', () => juegaK(b));
+    $('#deja')?.addEventListener('click', () => { delete P.r[b.id]; guarda(); bloque(b); });
     if (foco) $(foco, main)?.focus({ preventScroll: true });
   };
   pinta();
 };
 
 /* run: q ids, o orden de las opciones, r índice elegido (null en blanco), i pregunta actual, t segundos */
-const empiezaK = (qs, al, resta) => {
-  P.run = { q: qs.map(q => q.id), o: qs.map(q => mezcla(q.o.map((t, i) => [t, i])).map(x => x[1])), r: qs.map(() => null), i: 0, t: 0, al, resta };
-  guarda(); juegaK();
+const empiezaK = (b, qs, al, resta) => {
+  P.r[b.id] = { q: qs.map(q => q.id), o: qs.map(q => mezcla(q.o.map((t, i) => [t, i])).map(x => x[1])), r: qs.map(() => null), i: 0, t: 0, al, resta };
+  guarda(); juegaK(b);
 };
-const juegaK = () => {
-  const R = P.run, qs = R.q.map(deK), N = qs.length, final = R.al === 'final';
+const juegaK = b => {
+  const R = P.r[b.id], qs = R.q.map(deK), N = qs.length, final = R.al === 'final';
   const estado = i => R.r[i] === null ? null : vale(qs[i], qs[i].o[R.r[i]]);
   clearInterval(reloj);
   reloj = setInterval(() => { R.t++; const t = $('#reloj'); if (t) t.textContent = hora(R.t); if (R.t % 5 === 0) guarda(); }, 1000);
-  const ve = i => { if (i >= N) return finK(); R.i = i; guarda(); una(); scrollTo({ top: 0, behavior: 'instant' }); };
+  const ve = i => { if (i >= N) return finK(b); R.i = i; guarda(); una(); scrollTo({ top: 0, behavior: 'instant' }); };
   const una = () => {
     const i = R.i, q = qs[i], hechas = R.r.filter(x => x !== null).length, bien = qs.filter((_, k) => estado(k)).length;
     const corregida = !final && R.r[i] !== null, ok = estado(i);
-    main.innerHTML = `<h1 class="sub-t" style="font-family:inherit">Test, tema ${q.s.tema.n}</h1>
+    main.innerHTML = `<h1 class="sub-t" style="font-family:inherit">${b.t}, tema ${q.s.tema.n}</h1>
       <div class="marcador"><div><small>Pregunta</small><b>${i + 1}/${N}</b></div>${final ? `<div><small>Hechas</small><b>${hechas}</b></div><div><small>En blanco</small><b>${N - hechas}</b></div>` : `<div><small>Aciertos</small><b class="si">${bien}</b></div><div><small>Fallos</small><b class="no">${hechas - bien}</b></div>`}<div><small>Tiempo</small><b id="reloj">${hora(R.t)}</b></div></div>
       <div class="tira${N > 60 ? ' muchas' : ''}" aria-hidden="true">${qs.map((_, k) => `<i class="${k === i ? 'ya' : R.r[k] === null ? '' : final ? 'hecho' : estado(k) ? 'ok' : 'mal'}"></i>`).join('')}</div>
       <div class="quiz"><p class="enun">${q.e}</p>${foto(q)}<div class="ops">${R.o[i].map((x, k) => {
@@ -390,7 +403,7 @@ const juegaK = () => {
     });
     $('#ant')?.addEventListener('click', () => ve(i - 1));
     $('#sig').onclick = () => ve(i + 1);
-    $('#fin')?.addEventListener('click', () => finK());
+    $('#fin')?.addEventListener('click', () => finK(b));
   };
   teclas = e => {
     const b = $$('.ops button', main)[e.key - 1];
@@ -398,13 +411,13 @@ const juegaK = () => {
   };
   una(); scrollTo({ top: 0, behavior: 'instant' });
 };
-const finK = () => {
+const finK = b => {
   clearInterval(reloj); teclas = null;
   /* si se termina antes, solo cuentan las preguntas a las que se ha llegado */
-  const R = P.run, n = Math.max(R.i, R.r.findLastIndex(x => x !== null)) + 1, tope = R.r[n - 1] === null && n < R.q.length ? n - 1 : n;
+  const R = P.r[b.id], n = Math.max(R.i, R.r.findLastIndex(x => x !== null)) + 1, tope = R.r[n - 1] === null && n < R.q.length ? n - 1 : n;
   const qs = R.q.slice(0, tope).map(deK), dada = qs.map((q, i) => R.r[i] === null ? null : q.o[R.r[i]]);
-  P.run = null;
-  if (!qs.length) { guarda(); return test(); }
+  delete P.r[b.id];
+  if (!qs.length) { guarda(); return bloque(b); }
   const est = qs.map((q, i) => dada[i] === null ? null : vale(q, dada[i]));
   if (R.al === 'final') qs.forEach((q, i) => { if (est[i] !== null) punt(q, est[i]); });
   guarda();
@@ -416,11 +429,12 @@ const finK = () => {
   main.innerHTML = `<h1>Tu nota</h1><p class="num total nota">${nota}</p>
     <div class="marcador"><div><small>Aciertos</small><b class="si">${bien}</b></div><div><small>Fallos</small><b class="no">${mal}</b></div><div><small>En blanco</small><b>${blanco}</b></div><div><small>Tiempo</small><b>${hora(R.t)}</b></div></div>
     <p class="sub-t">Sobre ${plural(qs.length, 'pregunta', 'preguntas')}. ${R.resta ? 'Los fallos restan.' : 'Los fallos no restan.'}</p>
-    <div class="fila">${pend.length ? `<button type="button" class="b pri" id="rep">Repetir ${plural(pend.length, 'pregunta', 'preguntas')}</button>` : ''}<button type="button" class="b${pend.length ? '' : ' pri'}" id="otro">Otro test</button></div>
+    <div class="fila">${pend.length ? `<button type="button" class="b pri" id="rep">Repetir ${plural(pend.length, 'pregunta', 'preguntas')}</button>` : ''}<button type="button" class="b${pend.length ? '' : ' pri'}" id="otro">Seguir con este bloque</button></div>
     ${pend.length ? `<h2>Lo que toca repasar</h2><dl class="rev">${pend.map(ficha).join('')}</dl>` : '<p><b>Todo bien.</b> Prueba con más preguntas o con otro tema.</p>'}
     ${sab.length ? `<details><summary>Ver las acertadas (${sab.length})</summary><dl class="rev">${sab.map(ficha).join('')}</dl></details>` : ''}`;
-  $('#rep')?.addEventListener('click', () => empiezaK(baraja(pend.map(i => qs[i])), R.al, R.resta));
-  $('#otro').onclick = test; scrollTo({ top: 0, behavior: 'instant' });
+  $('#rep')?.addEventListener('click', () => empiezaK(b, baraja(pend.map(i => qs[i])), R.al, R.resta));
+  $('#otro').onclick = () => { bloque(b); scrollTo({ top: 0, behavior: 'instant' }); };
+  scrollTo({ top: 0, behavior: 'instant' });
 };
 
 /* ---------- buscar ---------- */

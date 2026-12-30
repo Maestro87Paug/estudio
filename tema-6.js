@@ -9,6 +9,7 @@ TEMAS.push({ n: 6, t: 'Solo en el cuestionario', r: 'Lo que pregunta el cuestion
       ['Objetivo de la ingeniería del software', 'Mejorar la calidad de los productos y de los procesos de desarrollo y mantenimiento.'],
       ['Crisis del software', 'Época de proyectos tardíos, caros y difíciles de mantener. Contribuyó no considerar el mantenimiento desde el comienzo.'],
       ['Retos actuales del software', 'Que los sistemas se entiendan entre sí, reducir el coste de mantenimiento y entregar antes sin perder calidad.'],
+      ['Ley de Brooks', 'Añadir gente a un proyecto que va con retraso lo retrasa más: hay que formarla y coordinar a más personas.'],
       ['Leyes de Lehman: velocidad de desarrollo', 'Es prácticamente constante e independiente de los recursos dedicados.'],
       ['Resultado más habitual de los proyectos', 'Acabar, pero con problemas: tarde, más caros o con menos funciones.']],
     x: tabla(['Mito', 'Realidad'], [

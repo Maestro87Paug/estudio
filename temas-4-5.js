@@ -97,7 +97,7 @@ TEMAS.push(
     i: `<p>Once formas de descubrir lo que hace falta. Fíjate en el <b>rasgo único</b> de cada una.</p>`,
     d: [
       ['Entrevista', 'Conocer el problema de forma natural. Pasos: identificar a los entrevistados, preparar, realizar y documentar. Exige experiencia.'],
-      ['Observación', 'Obtener información precisa sin que los observados se den cuenta. Revela cómo se trabaja de verdad.'],
+      ['Observación', 'Obtener información precisa sin que los observados se den cuenta. Revela cómo se trabaja de verdad, incluso lo que nadie sabe explicar. Se suele combinar con prototipos.'],
       ['Cuestionario', 'Documento con preguntas de respuesta corta y concreta, o de elegir entre opciones. Puede acompañar a una entrevista o usarse solo.'],
       ['Documentación', 'Estudiar los documentos del ámbito y entorno del software: impresos, informes, documentación de otros sistemas.'],
       ['Brainstorming', 'Reunión donde se exponen ideas libremente. Útil en los primeros encuentros, da visión general. Máximo 10 personas y 1 moderador.'],
@@ -222,7 +222,7 @@ TEMAS.push(
       ['Modelo predictivo', 'Clásico o en cascada. Cada fase se hace una sola vez y hay una única entrega final. Exige conocer muy bien alcance, coste y plazo desde el inicio.'],
       ['Modelo iterativo', 'Prioriza la calidad. El alcance no está claro al principio y se define iteración a iteración. Cada entrega parcial mejora la anterior.'],
       ['Modelo incremental', 'Agiliza el desarrollo. El alcance se conoce y cada iteración añade una parte nueva, en intervalos predefinidos.'],
-      ['Iterativo e incremental', 'Cada iteración es más estable, tiene más calidad y añade funcionalidades. Es la base de los modelos ágiles.']],
+      ['Iterativo e incremental', 'Cada iteración es más estable, tiene más calidad y añade funcionalidades. Es la base de los modelos ágiles, con iteraciones de 2 a 4 semanas.']],
     x: fig('mona', 'La Mona Lisa de tus apuntes: el cuadro se va completando y mejorando a la vez.', 'mini') +
       `<p>¿Cuál elegir? Depende de la <b>naturaleza del proyecto</b>, los <b>métodos y herramientas</b>, y los <b>controles y entregas</b> requeridos.</p>` +
       ojo('Al combinar los dos se suele <b>olvidar la parte iterativa</b>: se añaden funciones, pero no se mejoran las que hay. Eso pone en riesgo la calidad.'),
