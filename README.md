@@ -1,6 +1,6 @@
 # Apuntes de IS1
 
-Web para estudiar Ingeniería del Software I: seis temas con dibujos, juegos, tarjetas, test y cuestionario de examen.
+Web para estudiar Ingeniería del Software I: seis temas con dibujos, juegos, tarjetas y un test con las preguntas del cuestionario de examen.
 
 **Abrir:** https://maestro87paug.github.io/estudio/
 

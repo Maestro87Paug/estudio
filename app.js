@@ -15,45 +15,29 @@ const SEC = TEMAS.flatMap(t => t.s.map(s => Object.assign(s, { tema: t })));
 const CARTAS = SEC.flatMap(s => [
   ...(s.d || []).map(([f, r]) => ({ id: s.id + '/' + f, f, r, s, def: true })),
   ...(s.c || []).map(([f, r]) => ({ id: s.id + '/' + f, f, r, s }))]);
-const PREG = SEC.flatMap(s => s.q.map(([e, ok, mal, ex], i) => ({ id: s.id + '#' + i, e, ok, mal, ex, s })));
 /* preguntas del cuestionario: ok2 es otra respuesta que también se acepta */
 const CUES = CUESTIONARIO.map(k => ({ id: 'k' + k.n, k: true, e: k.e, o: k.o, ok: k.o[k.ok], ok2: k.o[k.ok2], mal: k.o.filter((_, i) => i !== k.ok), ex: k.ex, av: k.av, img: k.img, p: k.p, s: SEC.find(s => s.id === k.s) }));
-/* dibujos: DIB da el de cada tarjeta; DIBQ son preguntas de reconocer el dibujo */
-const DIB = {}, DIBQ = [];
-SEC.forEach(s => {
-  const v = (DIBUJOS[s.id] || []).map(([t, d, r]) => [t.split(':')[0], d, r === 0 ? null : (s.d || []).find(x => plano(x[0]) === (r || t))]);
-  v.forEach(([, d, def]) => { if (def) DIB[s.id + '/' + def[0]] = d; });
-  const con = v.filter(x => x[2]);
-  if (con.length >= 4) con.forEach(([t, d, def]) => DIBQ.push({ id: s.id + '^' + t, e: '¿Qué concepto representa este dibujo?', dib: d, ok: t, mal: baraja(con.map(x => x[0]).filter(x => x !== t)).slice(0, 3), ex: `<b>${t}</b>: ${def[1]}`, s }));
-});
-/* los dibujos se mueven tres vueltas al aparecer y se quedan en la última viñeta */
-const mueve = svg => {
-  const g = $$('g', svg); if (g.length < 2 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-  clearInterval(svg._t); let i = -1;
-  const paso = () => { if (!svg.isConnected || ++i >= g.length * 3) return clearInterval(svg._t); g.forEach((x, k) => x.classList.toggle('on', k === i % g.length)); };
-  svg._t = setInterval(paso, 750); paso();
-};
-const mira = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { mira.unobserve(e.target); mueve(e.target); } }), { threshold: .6 });
-const anima = el => $$('.pto', el).forEach(x => mira.observe(x));
+/* dibujo de cada tarjeta */
+const DIB = {};
+SEC.forEach(s => (DIBUJOS[s.id] || []).forEach(([t, d, r]) => { const def = r !== 0 && (s.d || []).find(x => plano(x[0]) === (r || t)); if (def) DIB[s.id + '/' + def[0]] = d; }));
 const viñetas = s => { const v = DIBUJOS[s.id]; return v ? `<div class="vin">${v.map(([t, d]) => `<button type="button" class="vi">${pintaDibujo(d)}<span>${t}</span></button>`).join('')}</div>${v.length > 2 ? '<button type="button" class="b lig adivina" aria-pressed="false">Adivinar por el dibujo</button>' : ''}` : ''; };
-/* preguntas generadas: dada la definición, elegir el término */
-const AUTO = SEC.filter(s => (s.d || []).length >= 4).flatMap(s => s.d.map(([f, r]) => ({
-  id: s.id + '~' + f, e: `¿A qué corresponde?<br>${r}`, ok: f, mal: baraja(s.d.map(x => x[0]).filter(x => x !== f)).slice(0, 3), ex: `<b>${f}</b>: ${r}`, s })));
-AUTO.push(...DIBQ);
 
 /* ---------- progreso (se guarda en este navegador) ----------
-   c: tarjeta -> [nivel 1..5, día en que toca]   s: secciones superadas   f: preguntas falladas
-   k: pregunta del cuestionario -> 1 acertada, 0 fallada   run: test del cuestionario a medias */
+   c: tarjeta -> [nivel 1..5, día en que toca]   s: secciones superadas
+   k: pregunta -> 1 acertada, 0 fallada   run: test a medias */
 const KEY = 'apuntes-is1';
-const VACIO = () => ({ c: {}, s: {}, f: {}, k: {}, run: null });
+const VACIO = () => ({ c: {}, s: {}, k: {}, run: null });
 let P = VACIO();
 try { P = Object.assign(P, JSON.parse(localStorage.getItem(KEY))); } catch {}
+/* preguntas que ya no están en el cuestionario */
+Object.keys(P.k).forEach(k => { if (!CUES.some(q => q.id === k)) delete P.k[k]; });
+if (P.run?.q.some(k => !CUES.some(q => q.id === k))) P.run = null;
 const guarda = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch {} };
 const nivel = c => P.c[c.id]?.[0] || 0;
 const toca = c => nivel(c) && P.c[c.id][1] <= hoy();
 const ESPERA = [0, 0, 2, 4, 8, 15];
 const DOMINIO = 3;
-const punt = (q, ok) => { if (q.k) P.k[q.id] = +ok; else if (ok) delete P.f[q.id]; else P.f[q.id] = 1; guarda(); };
+const punt = (q, ok) => { P.k[q.id] = +ok; guarda(); };
 
 /* ---------- navegación ---------- */
 let teclas = null;
@@ -62,7 +46,7 @@ const pintaNav = (vista, tema) => {
   nav.innerHTML = l('inicio', 'Inicio', vista === 'inicio') + '<hr>' +
     TEMAS.map(t => l('tema-' + t.n, `Tema ${t.n}<span class="largo">. ${t.t}</span>`, tema === t) +
       (tema === t ? `<div class="sub">${t.s.map(s => `<a href="#${s.id}" data-sec="${s.id}" class="${P.s[s.id] ? 'hecha' : ''}">${s.t}</a>`).join('')}</div>` : '')).join('') +
-    '<hr>' + l('cuestionario', 'Cuestionario', vista === 'cuestionario') + l('tarjetas', 'Tarjetas', vista === 'tarjetas') + l('test', 'Test', vista === 'test') + l('buscar', 'Buscar', vista === 'buscar');
+    '<hr>' + l('test', 'Test', vista === 'test') + l('tarjetas', 'Tarjetas', vista === 'tarjetas') + l('buscar', 'Buscar', vista === 'buscar');
   const a = $('[aria-current]', nav); if (a && innerWidth <= 900) nav.scrollLeft = a.offsetLeft - nav.offsetLeft - 40;
 };
 let temaVisto = null;
@@ -77,7 +61,7 @@ const ruta = () => {
     return;
   }
   temaVisto = null;
-  const V = { inicio, cuestionario, tarjetas, test, buscar }, v = V[h] ? h : 'inicio';
+  const V = { inicio, test, tarjetas, buscar }, v = h === 'cuestionario' ? 'test' : V[h] ? h : 'inicio';
   pintaNav(v); V[v]();
   scrollTo({ top: 0, behavior: 'instant' });
 };
@@ -100,9 +84,8 @@ const inicio = () => {
     <div class="wid">
       <a class="w sigue" href="#${sig ? sig.id : 'test'}"><b>${sig ? sig.t : 'Test de los seis temas'}</b><span>${sig ? (vistas ? 'Seguir' : 'Empezar') + ` por el tema ${sig.tema.n}` : 'Ya has leído todo'}<svg viewBox="0 0 44 44" aria-hidden="true"><path d="M14 22h16M23 15l7 7-7 7"/></svg></span></a>
       <a class="w bola${pend ? ' hoy' : ''}" href="#tarjetas"><span class="num">${pend}</span><span>${pend === 1 ? 'tarjeta' : 'tarjetas'} para hoy</span></a>
-      <a class="w" href="#cuestionario"><span>${P.run ? 'Seguir el cuestionario' : 'Cuestionario de examen'}</span><span class="num">${kBien}</span><span><span class="seg" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i class="${kBien / CUES.length * 10 > i ? 'on' : ''}"></i>`).join('')}</span>de ${CUES.length} acertadas</span></a>
+      <a class="w" href="#test"><span>${P.run ? 'Seguir el test' : 'Test de examen'}</span><span class="num">${kBien}</span><span><span class="seg" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i class="${kBien / CUES.length * 10 > i ? 'on' : ''}"></i>`).join('')}</span>de ${CUES.length} acertadas</span></a>
     </div>
-    ${Object.keys(P.f).length ? `<div class="fila"><a class="b lig" href="#test">Repasar ${plural(Object.keys(P.f).length, 'fallo', 'fallos')} del test</a></div>` : ''}
     <div class="temas">${TEMAS.map(t => { const h = t.s.filter(s => P.s[s.id]).length; return `<a href="#tema-${t.n}"><span class="num">${t.n}</span><b>${t.t}</b><span class="av">${h} de ${t.s.length} secciones</span><small>${t.r}<span class="pts" aria-hidden="true">${t.s.map(s => `<i class="${P.s[s.id] ? 'on' : ''}"></i>`).join('')}</span></small></a>`; }).join('')}</div>
     <p class="sub-t" style="margin-top:32px">Tu progreso se guarda solo en este navegador.</p>
     ${vistas || Object.keys(P.s).length || Object.keys(P.k).length ? `<div class="fila"><button type="button" class="b lig" id="borra">Borrar progreso</button></div>` : ''}`;
@@ -119,12 +102,11 @@ const inicio = () => {
 
 /* ---------- pregunta de test ---------- */
 const vale = (q, t) => t === q.ok || (!!q.ok2 && t === q.ok2);
-const foto = q => q.dib ? `<div class="vin una"><div class="vi">${pintaDibujo(q.dib)}</div></div>` : q.img ? `<figure class="mini"><button type="button" data-zoom="${q.img}" aria-label="Ampliar el diagrama"><img src="img/${q.img}.webp" alt="Diagrama de la pregunta"></button></figure>` : '';
-const porque = q => q.ex + (q.k ? `${q.av ? `</p><p class="duda"><b>${q.ok2 ? 'Respuesta discutible.' : 'Ten en cuenta.'}</b> ${q.av}` : ''}</p><p class="sub-t"><a href="#${q.s.id}">Repasar: ${q.s.t}</a>` : '');
+const foto = q => q.img ? `<figure class="mini"><button type="button" data-zoom="${q.img}" aria-label="Ampliar el diagrama"><img src="img/${q.img}.webp" alt="Diagrama de la pregunta"></button></figure>` : '';
+const porque = q => `${q.ex}${q.av ? `</p><p class="duda"><b>${q.ok2 ? 'Respuesta discutible.' : 'Ten en cuenta.'}</b> ${q.av}` : ''}</p><p class="sub-t"><a href="#${q.s.id}">Repasar: ${q.s.t}</a>`;
 const pregunta = (el, q, alResponder, cola = '') => {
   const ops = mezcla([[q.ok, 1], ...q.mal.map(m => [m, +vale(q, m)])]);
   el.innerHTML = `<p class="enun">${q.e}</p>${foto(q)}<div class="ops">${ops.map(([t, ok], i) => `<button type="button" class="${ok ? 'ok' : 'x'}"><kbd>${i + 1}</kbd><span>${t}</span></button>`).join('')}</div><div aria-live="polite" class="exp"></div>${cola}`;
-  anima(el);
   const bs = $$('.ops button', el);
   bs.forEach((b, i) => b.onclick = () => {
     const ok = !!ops[i][1]; if (!ok) b.className = 'mal';
@@ -147,13 +129,13 @@ const lección = t => {
       ${s.x || ''}${s.g && tras(s) ? '<div class="juego"></div>' : ''}<div class="quiz"></div></section>`).join('')}</div>
     <div class="fila" style="margin-top:48px"><a class="b pri" href="#${sigT ? 'tema-' + sigT.n : 'test'}">${sigT ? `Tema ${sigT.n}: ${sigT.t}` : 'Hacer un test de todo'}</a><a class="b" href="#tarjetas">Repasar con tarjetas</a></div>`;
   t.s.forEach(s => { const el = document.getElementById(s.id); if (s.g) JUEGOS[s.g.k]($('.juego', el), s.g); comprueba($('.quiz', el), s); });
-  const lec = $('#lec'); anima(lec);
+  const lec = $('#lec');
   $$('.adivina', lec).forEach(b => b.onclick = () => {
     const on = b.getAttribute('aria-pressed') !== 'true', v = $$('.vi', b.previousElementSibling);
     b.setAttribute('aria-pressed', on); b.textContent = on ? 'Mostrar los nombres' : 'Adivinar por el dibujo';
     v.forEach(x => { x.classList.toggle('oculta', on); on ? x.setAttribute('aria-label', 'Nombre oculto. Pulsa para verlo') : x.removeAttribute('aria-label'); });
   });
-  $$('.vi', lec).forEach(x => x.onclick = () => { x.classList.remove('oculta'); x.removeAttribute('aria-label'); mueve($('.pto', x)); });
+  $$('.vi', lec).forEach(x => x.onclick = () => { x.classList.remove('oculta'); x.removeAttribute('aria-label'); });
   const tapa = (d, on) => {
     d.classList.toggle('tapada', on);
     if (on) { d.tabIndex = 0; d.setAttribute('role', 'button'); d.setAttribute('aria-label', 'Definición tapada. Pulsa para verla'); }
@@ -168,14 +150,14 @@ const lección = t => {
   lec.addEventListener('click', destapa); lec.addEventListener('keydown', destapa);
 };
 const comprueba = (el, s) => {
-  let cola = s.q.length ? PREG.filter(q => q.s === s) : baraja(CUES.filter(q => q.s === s && !q.ok2)).slice(0, 6), total = cola.length, bien = 0;
+  let cola = baraja(CUES.filter(q => q.s === s && !q.ok2)).slice(0, 6), total = cola.length, bien = 0;
   const sigue = () => {
     if (!cola.length) {
       P.s[s.id] = 1; CARTAS.filter(c => c.s === s && !nivel(c)).forEach(c => P.c[c.id] = [1, hoy()]); guarda();
       $(`[data-sec="${s.id}"]`)?.classList.add('hecha');
       const n = s.tema.s[s.tema.s.indexOf(s) + 1], k = CARTAS.filter(c => c.s === s).length;
-      el.innerHTML = `<h3>Sección superada</h3><p>${k ? `Has añadido ${plural(k, 'tarjeta', 'tarjetas')} a tu repaso.` : ''}</p><div class="fila" style="margin:0">${n ? `<a class="b pri" href="#${n.id}">Siguiente: ${n.t}</a>` : ''}<button type="button" class="b lig">Repetir</button></div>`;
-      $('button', el).onclick = () => comprueba(el, s); return;
+      el.innerHTML = `<h3>Sección superada</h3><p>${k ? `Has añadido ${plural(k, 'tarjeta', 'tarjetas')} a tu repaso.` : ''}</p><div class="fila" style="margin:0">${n ? `<a class="b pri" href="#${n.id}">Siguiente: ${n.t}</a>` : ''}${total ? '<button type="button" class="b lig">Repetir</button>' : ''}</div>`;
+      $('button', el)?.addEventListener('click', () => comprueba(el, s)); return;
     }
     const q = cola.shift();
     el.innerHTML = `<h3>Compruébalo <span class="sub-t">${bien} de ${total}</span></h3><div></div>`;
@@ -186,7 +168,9 @@ const comprueba = (el, s) => {
       const b = c.lastElementChild; b.onclick = () => { sigue(); el.querySelector('button,a')?.focus({ preventScroll: true }); }; b.focus({ preventScroll: true });
     });
   };
-  sigue();
+  if (total || P.s[s.id]) return sigue();
+  el.innerHTML = '<p class="sub-t">El cuestionario no trae preguntas de esta parte.</p><button type="button" class="b pri">Marcar como leída</button>';
+  $('button', el).onclick = () => { sigue(); $('a', el)?.focus({ preventScroll: true }); };
 };
 
 /* ---------- juegos ---------- */
@@ -320,7 +304,7 @@ const tarjetas = () => {
       vuelta = !vuelta;
       z.innerHTML = `<p class="sub-t">Quedan ${cola.length}</p><button type="button" class="carta"><small>Tema ${c.s.tema.n}, ${c.s.t}</small><span class="${vuelta ? 'r' : c.def ? 'f pt' : 'f'}">${vuelta ? c.r : c.f}</span>${vuelta && DIB[c.id] ? `<span class="vi">${pintaDibujo(DIB[c.id])}</span>` : ''}<small>${vuelta ? c.f : 'Pulsa o usa la barra espaciadora para girar'}</small></button>
         ${vuelta ? `<div class="val"><button type="button" class="b">No la sabía<small>${dias(0)}</small></button><button type="button" class="b">He dudado<small>${dias(1)}</small></button><button type="button" class="b pri">La sabía<small style="color:inherit">${dias(ESPERA[sube])}</small></button></div>` : ''}`;
-      $('.carta', z).onclick = gira; anima(z);
+      $('.carta', z).onclick = gira;
       $$('.val button', z).forEach((b, i) => b.onclick = () => vota(i));
     };
     const vota = i => {
@@ -336,59 +320,21 @@ const tarjetas = () => {
   carta();
 };
 
-/* ---------- test ---------- */
-let fX = 0;
-const test = () => {
-  teclas = null;
-  const falladas = [...PREG, ...AUTO].filter(q => P.f[q.id]);
-  main.innerHTML = `<h1>Test</h1><p>${PREG.length + AUTO.length} preguntas. Salen mezcladas y cada respuesta se explica al momento.</p>`;
-  main.append(filtro(fX, i => { fX = i; test(); }));
-  const pool = [...PREG, ...AUTO].filter(q => !fX || q.s.tema.n === fX);
-  main.insertAdjacentHTML('beforeend', `<div class="fila">${[10, 20, 40].map((n, i) => `<button type="button" class="b${i ? '' : ' pri'}" data-n="${n}">${n} preguntas</button>`).join('')}${falladas.length ? `<button type="button" class="b" data-n="f">Solo mis fallos (${falladas.length})</button>` : ''}</div>`);
-  $$('[data-n]', main).forEach(b => b.onclick = () => {
-    if (b.dataset.n === 'f') return examen(baraja(falladas).slice(0, 40));
-    const n = +b.dataset.n, a = baraja(pool.filter(q => q.id.includes('#'))), z = baraja(pool.filter(q => !q.id.includes('#'))), k = Math.min(a.length, Math.ceil(n * .7));
-    examen(baraja([...a.slice(0, k), ...z, ...a.slice(k)].slice(0, n)));
-  });
-};
-const examen = qs => {
-  const r = [];
-  const fin = () => {
-    teclas = null; const ok = r.filter(Boolean).length, mal = qs.filter((_, i) => !r[i]);
-    main.innerHTML = `<h1>Resultado</h1><p class="num total">${ok}/${qs.length}</p><p>${mal.length ? 'Esto es lo que toca repasar:' : 'Todo bien. Prueba con más preguntas o con otro tema.'}</p>
-      ${mal.length ? `<dl>${mal.map(q => `<div><dt><a href="#${q.s.id}">${q.s.t}</a></dt><dd>${q.e}${foto(q)}<br><b>${q.ok}</b></dd></div>`).join('')}</dl>` : ''}
-      <div class="fila">${mal.length ? '<button type="button" class="b pri" id="rep">Repetir los fallos</button>' : ''}<button type="button" class="b" id="otro">Otro test</button></div>`;
-    $('#rep')?.addEventListener('click', () => examen(baraja(mal))); $('#otro').onclick = test; scrollTo({ top: 0, behavior: 'instant' });
-  };
-  const una = () => {
-    const i = r.length; if (i === qs.length) return fin();
-    main.innerHTML = `<h1>Test</h1><div class="px" aria-hidden="true">${qs.map((_, k) => `<i class="${k < i ? (r[k] ? 'ok' : 'mal') : k === i ? 'ya' : ''}"></i>`).join('')}</div><p class="sub-t">Pregunta ${i + 1} de ${qs.length}. Tema ${qs[i].s.tema.n}</p><div class="quiz"></div>`;
-    const el = $('.quiz'); let lista = false;
-    const bs = pregunta(el, qs[i], ok => {
-      r.push(ok); lista = true;
-      el.insertAdjacentHTML('beforeend', `<button type="button" class="b pri">${r.length < qs.length ? 'Siguiente' : 'Ver resultado'}</button>`);
-      el.lastElementChild.onclick = una; el.lastElementChild.focus({ preventScroll: true }); el.lastElementChild.scrollIntoView({ block: 'nearest' });
-    });
-    teclas = e => { if (!lista && bs[e.key - 1]) bs[e.key - 1].click(); };
-  };
-  una(); scrollTo({ top: 0, behavior: 'instant' });
-};
-
-/* ---------- cuestionario: preguntas de examen con marcador, tiempo y nota ---------- */
+/* ---------- test: las preguntas del cuestionario, enteras, de examen con marcador, tiempo y nota ---------- */
 let reloj = 0;
 const CONF = { n: 20, que: 'todas', tema: 0, al: 'momento', resta: 0 };
 const hora = t => `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`;
 const deK = id => CUES.find(q => q.id === id);
 const poolK = c => CUES.filter(q => (!c.tema || q.s.tema.n === c.tema) && (c.que === 'todas' || (c.que === 'nuevas' ? !(q.id in P.k) : c.que === 'falladas' ? P.k[q.id] === 0 : !!q.ok2)));
 
-const cuestionario = () => {
+const test = () => {
   clearInterval(reloj); teclas = null;
   const v = Object.values(P.k), bien = v.filter(Boolean).length, c = CONF, r = P.run;
   const pinta = (foco) => {
     const pool = poolK(c), n = Math.min(c.n || Infinity, pool.length);
     const op = (k, val, t, off) => `<button type="button" class="b lig" data-k="${k}" data-v="${val}" aria-pressed="${c[k] === val}"${off ? ' disabled' : ''}>${t}</button>`;
     const cuantas = que => poolK({ ...c, que }).length;
-    main.innerHTML = `<h1>Cuestionario</h1><p>Las ${CUES.length} preguntas de tu cuestionario, sin las repetidas. Elige cómo quieres hacerlo y al final te pone nota.</p>
+    main.innerHTML = `<h1>Test</h1><p>Las ${CUES.length} preguntas de tu PDF «Cuestionario IS1», sin las repetidas. Elige cómo quieres hacerlo y al final te pone nota.</p>
       ${r ? `<div class="fila"><button type="button" class="b pri" id="sigue">Seguir por la pregunta ${r.i + 1} de ${r.q.length}</button><button type="button" class="b lig" id="deja">Descartar ese test</button></div>` : ''}
       <div class="mosaico" aria-hidden="true">${CUES.map(q => `<i class="${q.id in P.k ? (P.k[q.id] ? 'ok' : 'mal') : ''}"></i>`).join('')}</div>
       <p class="sub-t" style="margin-bottom:28px">${v.length ? `${plural(bien, 'acertada', 'acertadas')}, ${plural(v.length - bien, 'fallada', 'falladas')} y ${CUES.length - v.length} sin responder.` : 'Cada punto es una pregunta: se enciende si la aciertas y se pone rojo si la fallas.'}</p>
@@ -407,7 +353,7 @@ const cuestionario = () => {
     });
     $('#empieza').onclick = () => empiezaK(baraja(poolK(c)).slice(0, c.n || Infinity), c.al, c.resta);
     $('#sigue')?.addEventListener('click', juegaK);
-    $('#deja')?.addEventListener('click', () => { P.run = null; guarda(); cuestionario(); });
+    $('#deja')?.addEventListener('click', () => { P.run = null; guarda(); test(); });
     if (foco) $(foco, main)?.focus({ preventScroll: true });
   };
   pinta();
@@ -427,7 +373,7 @@ const juegaK = () => {
   const una = () => {
     const i = R.i, q = qs[i], hechas = R.r.filter(x => x !== null).length, bien = qs.filter((_, k) => estado(k)).length;
     const corregida = !final && R.r[i] !== null, ok = estado(i);
-    main.innerHTML = `<h1 class="sub-t" style="font-family:inherit">Cuestionario, tema ${q.s.tema.n}</h1>
+    main.innerHTML = `<h1 class="sub-t" style="font-family:inherit">Test, tema ${q.s.tema.n}</h1>
       <div class="marcador"><div><small>Pregunta</small><b>${i + 1}/${N}</b></div>${final ? `<div><small>Hechas</small><b>${hechas}</b></div><div><small>En blanco</small><b>${N - hechas}</b></div>` : `<div><small>Aciertos</small><b class="si">${bien}</b></div><div><small>Fallos</small><b class="no">${hechas - bien}</b></div>`}<div><small>Tiempo</small><b id="reloj">${hora(R.t)}</b></div></div>
       <div class="tira${N > 60 ? ' muchas' : ''}" aria-hidden="true">${qs.map((_, k) => `<i class="${k === i ? 'ya' : R.r[k] === null ? '' : final ? 'hecho' : estado(k) ? 'ok' : 'mal'}"></i>`).join('')}</div>
       <div class="quiz"><p class="enun">${q.e}</p>${foto(q)}<div class="ops">${R.o[i].map((x, k) => {
@@ -458,7 +404,7 @@ const finK = () => {
   const R = P.run, n = Math.max(R.i, R.r.findLastIndex(x => x !== null)) + 1, tope = R.r[n - 1] === null && n < R.q.length ? n - 1 : n;
   const qs = R.q.slice(0, tope).map(deK), dada = qs.map((q, i) => R.r[i] === null ? null : q.o[R.r[i]]);
   P.run = null;
-  if (!qs.length) { guarda(); return cuestionario(); }
+  if (!qs.length) { guarda(); return test(); }
   const est = qs.map((q, i) => dada[i] === null ? null : vale(q, dada[i]));
   if (R.al === 'final') qs.forEach((q, i) => { if (est[i] !== null) punt(q, est[i]); });
   guarda();
@@ -474,7 +420,7 @@ const finK = () => {
     ${pend.length ? `<h2>Lo que toca repasar</h2><dl class="rev">${pend.map(ficha).join('')}</dl>` : '<p><b>Todo bien.</b> Prueba con más preguntas o con otro tema.</p>'}
     ${sab.length ? `<details><summary>Ver las acertadas (${sab.length})</summary><dl class="rev">${sab.map(ficha).join('')}</dl></details>` : ''}`;
   $('#rep')?.addEventListener('click', () => empiezaK(baraja(pend.map(i => qs[i])), R.al, R.resta));
-  $('#otro').onclick = cuestionario; scrollTo({ top: 0, behavior: 'instant' });
+  $('#otro').onclick = test; scrollTo({ top: 0, behavior: 'instant' });
 };
 
 /* ---------- buscar ---------- */
