@@ -447,6 +447,21 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (teclas && !e.ctrlKey && !e.metaKey && !e.altKey && !dlg.open && !/INPUT|TEXTAREA/.test(e.target.tagName) && !(e.key === 'Enter' && e.target.closest('a,.fila button'))) teclas(e); });
 /* en su página web (no en el archivo suelto) se guarda entera para leerla sin conexión */
 if ('serviceWorker' in navigator && /\.github\.io$/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+/* claro u oscuro: manda el sistema hasta que se pulsa el botón */
+const raiz = document.documentElement, noche = matchMedia('(prefers-color-scheme:dark)');
+const oscuro = () => raiz.dataset.theme ? raiz.dataset.theme === 'dark' : noche.matches;
+const pintaTema = () => {
+  const o = oscuro(), b = $('#tema');
+  b.ariaLabel = b.title = o ? 'Cambiar a claro' : 'Cambiar a oscuro';
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${o ? '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>' : '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"/>'}</svg>`;
+  $$('meta[name=theme-color]').forEach(m => m.content = o ? '#000000' : '#ededed');
+};
+$('#tema').onclick = () => {
+  raiz.dataset.theme = oscuro() ? 'light' : 'dark'; pintaTema();
+  try { localStorage.setItem('apuntes-is1-tema', raiz.dataset.theme); } catch {}
+};
+noche.addEventListener('change', pintaTema);
+pintaTema();
 addEventListener('hashchange', ruta);
 ruta();
 }

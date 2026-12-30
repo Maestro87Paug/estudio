@@ -37,6 +37,9 @@ main:focus{outline:0}
 /* navegación */
 header{scrollbar-width:thin;scrollbar-color:var(--line) transparent;position:sticky;top:0;height:100vh;overflow-y:auto;padding:32px 12px 32px 28px;font-size:14px;line-height:1.45}
 .marca{font-size:42px;line-height:1;text-decoration:none;display:block;margin-bottom:28px}
+#tema{position:absolute;top:26px;right:12px;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--panel);display:grid;place-items:center}
+#tema:hover{background:var(--ink);color:var(--bg)}
+#tema svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 nav a{display:block;position:relative;text-decoration:none;padding:9px 0 9px 18px;color:var(--sub)}
 nav a:hover,nav a[aria-current]{color:var(--ink)}
 nav a[aria-current]{font-weight:650}
@@ -266,9 +269,10 @@ input[type=search]::placeholder{color:var(--sub);opacity:1}
   body{display:block}
   header{height:auto;z-index:5;background:var(--bg);padding:0 16px;display:flex;gap:16px;align-items:center;overflow:hidden}
   .marca{margin:0;font-size:32px;flex:none}
+  #tema{position:static;flex:none;order:1}
   .largo{display:none}
   .indice{display:block}
-  nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;white-space:nowrap;padding:8px 0}
+  nav{flex:1;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;white-space:nowrap;padding:8px 0}
   nav>a{flex:none;padding:12px 14px;border-radius:99px}
   nav>a::before{display:none}
   nav>a[aria-current]{background:var(--ink);color:var(--bg);font-weight:400}
