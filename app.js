@@ -18,6 +18,17 @@ const CARTAS = SEC.flatMap(s => [
 /* preguntas de todos los bloques (b): ok2 es otra respuesta que también se acepta */
 const CUES = [...CUESTIONARIO.map(k => ({ ...k, b: 'k' })), ...Object.entries(DAYPOS).flatMap(([b, v]) => v.map(([n, s, e, o, ok, ex]) => ({ b, n, s, e, o, ok, ex })))]
   .map(k => ({ id: k.b + k.n, b: k.b, e: k.e, o: k.o, ok: k.o[k.ok], ok2: k.o[k.ok2], mal: k.o.filter((_, i) => i !== k.ok), ex: k.ex, av: k.av, img: k.img, p: k.p, s: SEC.find(s => s.id === k.s) }));
+/* qué cae más: de cada 100 preguntas, cuántas son de cada sección. Los exámenes de 2025 pesan más de la mitad.
+   En el cuestionario, p son los sitios en los que sale una misma pregunta: si se repite, cuenta más */
+const VALE = { a: 55, k: 25, b: 20 }, veces = q => q.p?.length || 1;
+const PESO = {}, SUMA = {};
+CUES.forEach(q => { if (VALE[q.b]) SUMA[q.b] = (SUMA[q.b] || 0) + veces(q); });
+SEC.forEach(s => PESO[s.id] = 0);
+CUES.forEach(q => { if (VALE[q.b]) PESO[q.s.id] += VALE[q.b] * veces(q) / SUMA[q.b]; });
+/* alta: las secciones que juntan la mitad de lo que cae; media: hasta el 85 %; baja: el resto */
+const CAE = [...SEC].sort((x, y) => PESO[y.id] - PESO[x.id]), PROB = {};
+CAE.reduce((t, s) => { PROB[s.id] = t < 50 ? 0 : t < 85 ? 1 : 2; return t + PESO[s.id]; }, 0);
+const NIVEL = ['alta', 'media', 'baja'];
 /* dibujo de cada tarjeta */
 const DIB = {};
 SEC.forEach(s => (DIBUJOS[s.id] || []).forEach(([t, d, r]) => { const def = r !== 0 && (s.d || []).find(x => plano(x[0]) === (r || t)); if (def) DIB[s.id + '/' + def[0]] = d; }));
@@ -87,7 +98,7 @@ const inicio = () => {
     <div class="wid">
       <a class="w sigue" href="#${sig ? sig.id : 'test'}"><b>${sig ? sig.t : 'Test de los seis temas'}</b><span>${sig ? (vistas ? 'Seguir' : 'Empezar') + ` por el tema ${sig.tema.n}` : 'Ya has leído todo'}<svg viewBox="0 0 44 44" aria-hidden="true"><path d="M14 22h16M23 15l7 7-7 7"/></svg></span></a>
       <a class="w bola${pend ? ' hoy' : ''}" href="#tarjetas"><span class="num">${pend}</span><span>${pend === 1 ? 'tarjeta' : 'tarjetas'} para hoy</span></a>
-      <a class="w" href="#test"><span>${Object.keys(P.r).length ? 'Seguir el test' : 'Test por Daypos'}</span><span class="num">${kBien}</span><span><span class="seg" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i class="${kBien / CUES.length * 10 > i ? 'on' : ''}"></i>`).join('')}</span>de ${CUES.length} acertadas</span></a>
+      <a class="w" href="#test"><span>${Object.keys(P.r).length ? 'Seguir el test' : 'Test por bloques'}</span><span class="num">${kBien}</span><span><span class="seg" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<i class="${kBien / CUES.length * 10 > i ? 'on' : ''}"></i>`).join('')}</span>de ${CUES.length} acertadas</span></a>
     </div>
     <div class="temas">${TEMAS.map(t => { const h = t.s.filter(s => P.s[s.id]).length; return `<a href="#tema-${t.n}"><span class="num">${t.n}</span><b>${t.t}</b><span class="av">${h} de ${t.s.length} secciones</span><small>${t.r}<span class="pts" aria-hidden="true">${t.s.map(s => `<i class="${P.s[s.id] ? 'on' : ''}"></i>`).join('')}</span></small></a>`; }).join('')}</div>
     <p class="sub-t" style="margin-top:32px">Tu progreso se guarda solo en este navegador.</p>
@@ -172,7 +183,7 @@ const comprueba = (el, s) => {
     });
   };
   if (total || P.s[s.id]) return sigue();
-  el.innerHTML = '<p class="sub-t">Ningún Daypo trae preguntas de esta parte.</p><button type="button" class="b pri">Marcar como leída</button>';
+  el.innerHTML = '<p class="sub-t">No hay preguntas de esta parte.</p><button type="button" class="b pri">Marcar como leída</button>';
   $('button', el).onclick = () => { sigue(); $('a', el)?.focus({ preventScroll: true }); };
 };
 
@@ -329,11 +340,11 @@ const CONF = {};
 const estadoB = b => { const qs = CUES.filter(q => q.b === b.id), v = qs.map(q => P.k[q.id]).filter(x => x !== undefined), bien = v.filter(Boolean).length; return { qs, hechas: v.length, bien, mal: v.length - bien }; };
 const hora = t => `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`;
 const deK = id => CUES.find(q => q.id === id);
-const poolK = c => CUES.filter(q => q.b === c.b && (!c.tema || q.s.tema.n === c.tema) && (c.que === 'todas' || (c.que === 'nuevas' ? !(q.id in P.k) : c.que === 'falladas' ? P.k[q.id] === 0 : !!q.ok2)));
+const poolK = c => CUES.filter(q => q.b === c.b && (!c.tema || q.s.tema.n === c.tema) && (c.que === 'todas' || (c.que === 'nuevas' ? !(q.id in P.k) : c.que === 'falladas' ? P.k[q.id] === 0 : c.que === 'probables' ? !PROB[q.s.id] : !!q.ok2)));
 
 /* portada: un bloque por Daypo, cada uno con su progreso */
 const test = () => {
-  main.innerHTML = `<h1>Test</h1><p>Un bloque por Daypo. Son independientes y ninguna pregunta se repite, así que puedes acabar uno y pasar al siguiente.</p>
+  main.innerHTML = `<h1>Test</h1><p>Un bloque por Daypo y otro con lo más probable. Son independientes y ninguna pregunta se repite, así que puedes acabar uno y pasar al siguiente.</p>
     <div class="temas">${BLOQUES.map((b, i) => { const e = estadoB(b), N = e.qs.length;
       return `<a href="#test-${b.id}"><span class="num">${i + 1}</span><b>${b.t}</b><span class="av">${e.hechas} de ${N}</span><small>${b.r}<span class="barra" aria-hidden="true"><i class="ok" style="width:${e.bien / N * 100}%"></i><i class="mal" style="width:${e.mal / N * 100}%"></i></span>${P.r[b.id] ? 'Tienes un test a medias.' : e.hechas === N ? `Terminado: ${plural(e.bien, 'acertada', 'acertadas')} y ${plural(e.mal, 'fallada', 'falladas')}.` : ''}</small></a>`; }).join('')}</div>`;
 };
@@ -342,6 +353,8 @@ const bloque = b => {
   const { qs, hechas, bien, mal } = estadoB(b), r = P.r[b.id], sigB = BLOQUES[BLOQUES.indexOf(b) + 1];
   const c = CONF[b.id] ||= { b: b.id, n: 20, que: 'nuevas', tema: 0, al: 'momento', resta: 0 };
   if (!poolK(c).length) c.que = 'todas';
+  /* en el bloque de probables, primero lo que más cae */
+  const orden = q => b.id === 'n' ? q.sort((x, y) => PROB[x.s.id] - PROB[y.s.id]) : q;
   const pinta = (foco) => {
     const pool = poolK(c), n = Math.min(c.n || Infinity, pool.length);
     const op = (k, val, t, off) => `<button type="button" class="b lig" data-k="${k}" data-v="${val}" aria-pressed="${c[k] === val}"${off ? ' disabled' : ''}>${t}</button>`;
@@ -353,18 +366,20 @@ const bloque = b => {
       <p class="sub-t" style="margin-bottom:28px">${hechas ? `${plural(bien, 'acertada', 'acertadas')}, ${plural(mal, 'fallada', 'falladas')} y ${qs.length - hechas} sin responder.` : 'Cada punto es una pregunta: se enciende si la aciertas y se pone rojo si la fallas.'}</p>
       <div class="conf">
         <fieldset><legend>Tema</legend><div class="fila">${op('tema', 0, 'Todos')}${TEMAS.map(t => op('tema', t.n, t.n)).join('')}</div>${c.tema ? `<small>${TEMAS[c.tema - 1].t}</small>` : ''}</fieldset>
-        <fieldset><legend>Preguntas</legend><div class="fila">${op('que', 'todas', `Todas (${cuantas('todas')})`)}${op('que', 'nuevas', `Sin responder (${cuantas('nuevas')})`, !cuantas('nuevas'))}${op('que', 'falladas', `Falladas (${cuantas('falladas')})`, !cuantas('falladas'))}${!qs.some(q => q.ok2) ? '' : op('que', 'dudosas', `Discutibles (${cuantas('dudosas')})`, !cuantas('dudosas'))}</div>${c.que === 'dudosas' ? '<small>La respuesta del cuestionario no cuadra con la teoría o con otra pregunta. Se aceptan las dos.</small>' : ''}</fieldset>
+        <fieldset><legend>Preguntas</legend><div class="fila">${op('que', 'todas', `Todas (${cuantas('todas')})`)}${op('que', 'nuevas', `Sin responder (${cuantas('nuevas')})`, !cuantas('nuevas'))}${op('que', 'falladas', `Falladas (${cuantas('falladas')})`, !cuantas('falladas'))}${op('que', 'probables', `Más probables (${cuantas('probables')})`, !cuantas('probables'))}${!qs.some(q => q.ok2) ? '' : op('que', 'dudosas', `Discutibles (${cuantas('dudosas')})`, !cuantas('dudosas'))}</div>${c.que === 'dudosas' ? '<small>La respuesta del cuestionario no cuadra con la teoría o con otra pregunta. Se aceptan las dos.</small>' : ''}</fieldset>
         <fieldset><legend>Cuántas</legend><div class="fila">${[10, 20, 40].map(x => op('n', x, x)).join('')}${op('n', 0, 'Sin límite')}</div></fieldset>
         <fieldset><legend>Corregir</legend><div class="fila">${op('al', 'momento', 'Al momento')}${op('al', 'final', 'Al final')}</div><small>${c.al === 'final' ? 'Como en el examen: puedes volver atrás y cambiar respuestas.' : 'Ves si has acertado, y por qué, en cada pregunta.'}</small></fieldset>
         <fieldset><legend>Fallos</legend><div class="fila">${op('resta', 0, 'No restan')}${op('resta', 1, 'Restan')}</div>${c.resta ? '<small>Un fallo resta 1/3 en preguntas de cuatro opciones, 1/2 en las de tres y 1 en las de verdadero o falso.</small>' : ''}</fieldset>
       </div>
-      <button type="button" class="b${r ? '' : ' pri'}" id="empieza"${n ? '' : ' disabled'}>${n ? `Empezar con ${plural(n, 'pregunta', 'preguntas')}` : 'No hay preguntas así'}</button>`;
+      <button type="button" class="b${r ? '' : ' pri'}" id="empieza"${n ? '' : ' disabled'}>${n ? `Empezar con ${plural(n, 'pregunta', 'preguntas')}` : 'No hay preguntas así'}</button>
+      ${b.id === 'n' ? `<h2>Lo que más ha caído</h2><p>De cada 100 preguntas, cuántas son de cada parte. Los exámenes de 2025 cuentan más. Es una estimación con las preguntas que tienes, no una garantía.</p>
+      <ol class="cae">${CAE.filter(s => !PROB[s.id]).map(s => `<li><a href="#${s.id}">${s.t}</a><span class="num">${Math.round(PESO[s.id])}</span><span class="barra" aria-hidden="true"><i class="ok" style="width:${PESO[s.id] / PESO[CAE[0].id] * 100}%"></i></span></li>`).join('')}</ol>` : ''}`;
     $$('[data-k]', main).forEach(b => b.onclick = () => {
       const k = b.dataset.k; c[k] = typeof c[k] === 'number' ? +b.dataset.v : b.dataset.v;
       if (!poolK(c).length) c.que = 'todas';
       pinta(`[data-k="${k}"][data-v="${b.dataset.v}"]`);
     });
-    $('#empieza').onclick = () => empiezaK(b, baraja(poolK(c)).slice(0, c.n || Infinity), c.al, c.resta);
+    $('#empieza').onclick = () => empiezaK(b, orden(baraja(poolK(c))).slice(0, c.n || Infinity), c.al, c.resta);
     $('#sigue')?.addEventListener('click', () => juegaK(b));
     $('#deja')?.addEventListener('click', () => { delete P.r[b.id]; guarda(); bloque(b); });
     if (foco) $(foco, main)?.focus({ preventScroll: true });
@@ -386,7 +401,7 @@ const juegaK = b => {
   const una = () => {
     const i = R.i, q = qs[i], hechas = R.r.filter(x => x !== null).length, bien = qs.filter((_, k) => estado(k)).length;
     const corregida = !final && R.r[i] !== null, ok = estado(i);
-    main.innerHTML = `<h1 class="sub-t" style="font-family:inherit">${b.t}, tema ${q.s.tema.n}</h1>
+    main.innerHTML = `<h1 class="sub-t" style="font-family:inherit">${b.t}, tema ${q.s.tema.n}${b.id === 'n' ? `, probabilidad ${NIVEL[PROB[q.s.id]]}` : ''}</h1>
       <div class="marcador"><div><small>Pregunta</small><b>${i + 1}/${N}</b></div>${final ? `<div><small>Hechas</small><b>${hechas}</b></div><div><small>En blanco</small><b>${N - hechas}</b></div>` : `<div><small>Aciertos</small><b class="si">${bien}</b></div><div><small>Fallos</small><b class="no">${hechas - bien}</b></div>`}<div><small>Tiempo</small><b id="reloj">${hora(R.t)}</b></div></div>
       <div class="tira${N > 60 ? ' muchas' : ''}" aria-hidden="true">${qs.map((_, k) => `<i class="${k === i ? 'ya' : R.r[k] === null ? '' : final ? 'hecho' : estado(k) ? 'ok' : 'mal'}"></i>`).join('')}</div>
       <div class="quiz"><p class="enun">${q.e}</p>${foto(q)}<div class="ops">${R.o[i].map((x, k) => {

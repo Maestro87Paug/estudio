@@ -1,6 +1,6 @@
 # regenera sw.js: ejecutar tras cambiar cualquier archivo de la web
 import glob, hashlib, json
-F = ['index.html', 'styles.css', 'app.js', 'dibujos.js', 'temas-1-3.js', 'temas-4-5.js', 'tema-6.js', 'cuestionario.js', 'daypos.js', 'manifest.webmanifest']
+F = ['index.html', 'styles.css', 'app.js', 'dibujos.js', 'temas-1-3.js', 'temas-4-5.js', 'tema-6.js', 'cuestionario.js', 'daypos.js', 'probables.js', 'manifest.webmanifest']
 F += sorted(f.replace('\\', '/') for f in glob.glob('fonts/*.woff2') + glob.glob('img/*'))
 v = hashlib.sha256(b''.join(open(f, 'rb').read() for f in F)).hexdigest()[:10]
 T = '''/* Guarda la web entera en el móvil para leerla sin conexión.

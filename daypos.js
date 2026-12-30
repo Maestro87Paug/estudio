@@ -1,11 +1,12 @@
 /* Los bloques del test. Cada Daypo es un bloque independiente y ninguna pregunta está en dos.
-   El bloque k usa cuestionario.js (el PDF). Los otros dos tratan los mismos puntos que su Daypo,
-   con redacción propia y sin lo que ya pregunta el PDF.
+   El bloque k usa cuestionario.js (el PDF). Los bloques a y b tratan los mismos puntos que su Daypo,
+   con redacción propia y sin lo que ya pregunta el PDF. El bloque n está en probables.js.
      [número, sección donde se explica, enunciado, opciones, índice de la correcta, explicación] */
 const BLOQUES = [
   { id: 'a', t: 'Exámenes de 2025', r: 'Ordinaria y extraordinaria de julio. Los dos Daypos traen las mismas preguntas, así que van juntos.' },
   { id: 'k', t: 'Cuestionario IS1', r: 'El Daypo de 284 aleatorias. Son las preguntas de tu PDF, por eso es el más largo.' },
-  { id: 'b', t: 'Exámenes unidos', r: 'El Daypo que junta exámenes anteriores, sin lo que ya sale en los otros dos.' }
+  { id: 'b', t: 'Exámenes unidos', r: 'El Daypo que junta exámenes anteriores, sin lo que ya sale en los otros dos.' },
+  { id: 'n', t: 'Las más probables', r: '150 preguntas nuevas sobre toda la teoría. Hay más de lo que más ha caído y salen primero las de probabilidad alta.' }
 ];
 const DAYPOS = {
   a: [
